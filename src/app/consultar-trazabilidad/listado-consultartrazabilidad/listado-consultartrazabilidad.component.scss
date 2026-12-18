@@ -474,3 +474,31 @@
   }
 
 }
+/* Consultar Trazabilidad: acciones del encabezado y paneles de detalle, documentos y modelo */
+.tabla-header-acciones {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.detalle-encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  padding: 12px 16px;
+}
+
+.tabla-detalle-tarea,
+.tabla-documentos,
+.tabla-modelo {
+  margin-top: 16px;
+}
+
+.modelo-imagen {
+  overflow: auto;
+  padding: 16px;
+
+  img {
+    max-width: 100%;
+  }
+}

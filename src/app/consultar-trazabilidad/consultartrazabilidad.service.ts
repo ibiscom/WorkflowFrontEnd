@@ -1,86 +1,122 @@
 import { Injectable } from '@angular/core';
-import { GroupSearchFilterEntity } from '../entities/groups/group-search-filter.entity';
-import { FsResponseEntity } from '../entities/backend/fs-response.entity';
-import { GroupEntity } from '../entities/groups/group.entity';
-import { Observable } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
-import { CookieService } from 'ngx-cookie-service';
+import { Observable } from 'rxjs';
+import { FsResponseEntity } from '../entities/backend/fs-response.entity';
 import { environment } from '../../environments/environment';
-import { ConsultarTrazabilidadEntity } from './consultartrazabilidad.entity';
+import {
+  ConsultarTrazabilidadEntity,
+  DetalleTareaTrazabilidadEntity,
+  DocumentoTrazabilidadEntity,
+  InformacionProcesoTrazabilidadEntity,
+  ModeloTrazabilidadEntity,
+  ParametroTrazabilidadEntity,
+} from './consultartrazabilidad.entity';
 import { ConsultarTrazabilidadFilterEntity } from './consultartrazabilidadFilterEntity';
-
 
 @Injectable({
   providedIn: 'root',
 })
 /**
- * Servicio para la administración de grupos.
- * Incluye búsquedas, CRUD y gestión de permisos/restricciones.
+ * Servicio de la pantalla Consultar Trazabilidad.
+ * Usa /traceability (TraceabilityController) y reutiliza los servicios
+ * existentes para las listas de selección y los documentos.
  */
 export class ConsultarTrazabilidadService {
-  constructor(
-    private http: HttpClient,
-    private cookieService: CookieService,
-  ) {}
+  constructor(private http: HttpClient) {}
 
-  
-     /**
-       * Obtiene el listado de procesos según los filtros proporcionados.
-       * @param filtros Los filtros para la búsqueda de procesos.
-       * @returns 
-       */
-  
-     
-      public getConsultarproceso(filtros: ConsultarTrazabilidadFilterEntity): Observable<FsResponseEntity<any>> {
-          let ip: string = this.cookieService.get('ip');
-          return this.http.post<FsResponseEntity<any>>(
-            environment.workflowApiUrl +
-              `/workflow/getWorkflowsName`, filtros
-          );
-      }
-        
+  /**
+   * Lista de procesos (nombre - nombre largo).
+   */
+  public getWorkflowsName(incluirSeleccione: boolean): Observable<FsResponseEntity<ParametroTrazabilidadEntity[]>> {
+    return this.http.get<FsResponseEntity<ParametroTrazabilidadEntity[]>>(
+      environment.workflowApiUrl + `/workflow/getWorkflowsName?incluirSeleccione=${incluirSeleccione}`,
+    );
+  }
 
-          /**
-       * Obtiene el listado de procesos instanciados según los filtros proporcionados.
-       * @param filtros Los filtros para la búsqueda de procesos instanciados.
-       * @returns 
-       */
-  
-     
-      public getProcesosInstanciados(filtros: ConsultarTrazabilidadFilterEntity): Observable<FsResponseEntity<any>> {
-          let ip: string = this.cookieService.get('ip');
-          return this.http.post<FsResponseEntity<any>>(
-            environment.workflowApiUrl +
-              `/workflowEngine/getWorkflowsEngine`, filtros
-          );
-      }
-    
+  /**
+   * Lista de tareas del proceso.
+   */
+  public getTasksName(workflowName: string, incluirSeleccione: boolean): Observable<FsResponseEntity<ParametroTrazabilidadEntity[]>> {
+    return this.http.get<FsResponseEntity<ParametroTrazabilidadEntity[]>>(
+      environment.workflowApiUrl +
+        `/task/getTasksName?workflowName=${encodeURIComponent(workflowName)}&incluirSeleccione=${incluirSeleccione}`,
+    );
+  }
 
-          /**
-       * Permite finalizar procesos finalizados
-       * @param filtros Los filtros para la búsqueda de dependencias.
-       * @returns 
-       */
-  
-     
-      public getConsultarTrazabilidad(filtros: ConsultarTrazabilidadFilterEntity): Observable<FsResponseEntity<any>> {
-          let ip: string = this.cookieService.get('ip');
-          return this.http.post<FsResponseEntity<any>>(
-            environment.workflowApiUrl +
-              `/workflowEngine/end`, filtros
-          );
-      }
-    
-      /**
-       * Elimina un proceso
-       * @param tareaName Nombre del proceso a eliminar
-       * @returns 
-       */
-      public deleteConsultarTrazabilidad(tareaName: string): Observable<FsResponseEntity<any>> {
-          let ip: string = this.cookieService.get('ip');
-          return this.http.delete<FsResponseEntity<any>>(
-            environment.workflowApiUrl +
-              `/workflowEngine/endWorkflow/${tareaName}`);
-      }
+  /**
+   * Lista de atributos del objeto del proceso.
+   */
+  public getAtributesName(workflowName: string, incluirSeleccione: boolean): Observable<FsResponseEntity<ParametroTrazabilidadEntity[]>> {
+    return this.http.get<FsResponseEntity<ParametroTrazabilidadEntity[]>>(
+      environment.workflowApiUrl +
+        `/WObject/getAtributesName?workflowName=${encodeURIComponent(workflowName)}&incluirSeleccione=${incluirSeleccione}`,
+    );
+  }
+
+  /**
+   * Información de la instancia del proceso (por instancia o por atributo-valor).
+   */
+  public getProcessInfo(filtros: ConsultarTrazabilidadFilterEntity): Observable<FsResponseEntity<InformacionProcesoTrazabilidadEntity>> {
+    return this.http.post<FsResponseEntity<InformacionProcesoTrazabilidadEntity>>(
+      environment.workflowApiUrl + `/traceability/getProcessInfo`,
+      filtros,
+    );
+  }
+
+  /**
+   * Tareas del proceso paginadas (10 por página); el total de páginas llega en 'paginas'.
+   */
+  public getTasks(filtros: ConsultarTrazabilidadFilterEntity, numeroPagina: number): Observable<FsResponseEntity<ConsultarTrazabilidadEntity[]>> {
+    return this.http.post<FsResponseEntity<ConsultarTrazabilidadEntity[]>>(
+      environment.workflowApiUrl + `/traceability/getTasks?numeroPagina=${numeroPagina}`,
+      filtros,
+    );
+  }
+
+  /**
+   * Detalle histórico de una tarea (paginado de a 10).
+   */
+  public getTaskDetail(tarea: ConsultarTrazabilidadEntity, numeroPagina: number): Observable<FsResponseEntity<DetalleTareaTrazabilidadEntity>> {
+    return this.http.get<FsResponseEntity<DetalleTareaTrazabilidadEntity>>(
+      environment.workflowApiUrl +
+        `/traceability/getTaskDetail?nombreWorkflow=${encodeURIComponent(tarea.nombreWorkflow)}` +
+        `&instancia=${encodeURIComponent(tarea.instancia)}&nombreTarea=${encodeURIComponent(tarea.nombre)}` +
+        `&numeroTarea=${encodeURIComponent(tarea.numeroTarea)}&numeroPagina=${numeroPagina}`,
+    );
+  }
+
+  /**
+   * Modelo BPMN del proceso con las tareas de la instancia resaltadas.
+   */
+  public getModel(nombreWorkflow: string, instancia: string, userName: string, tareaActual?: string): Observable<FsResponseEntity<ModeloTrazabilidadEntity>> {
+    let url =
+      environment.workflowApiUrl +
+      `/traceability/getModel?nombreWorkflow=${encodeURIComponent(nombreWorkflow)}` +
+      `&userName=${encodeURIComponent(userName)}`;
+    if (instancia) url += `&instancia=${encodeURIComponent(instancia)}`;
+    if (tareaActual) url += `&tareaActual=${encodeURIComponent(tareaActual)}`;
+    return this.http.get<FsResponseEntity<ModeloTrazabilidadEntity>>(url);
+  }
+
+  /**
+   * Documentos (expediente) de una tarea.
+   */
+  public getDocsTask(idInstanciaWF: string, numeroTarea: string, user: string): Observable<FsResponseEntity<DocumentoTrazabilidadEntity[]>> {
+    return this.http.get<FsResponseEntity<DocumentoTrazabilidadEntity[]>>(
+      environment.workflowApiUrl +
+        `/taskList/getDocsTask?idInstanciaWF=${encodeURIComponent(idInstanciaWF)}` +
+        `&numeroTarea=${encodeURIComponent(numeroTarea)}&user=${encodeURIComponent(user)}`,
+    );
+  }
+
+  /**
+   * Documentos (expediente) del proceso. El backend necesita un número de tarea de la instancia.
+   */
+  public getDocsWorkflow(idInstanciaWF: string, numeroTarea: string, user: string): Observable<FsResponseEntity<DocumentoTrazabilidadEntity[]>> {
+    return this.http.get<FsResponseEntity<DocumentoTrazabilidadEntity[]>>(
+      environment.workflowApiUrl +
+        `/taskList/getDocsWorkflow?idInstanciaWF=${encodeURIComponent(idInstanciaWF)}` +
+        `&numeroTarea=${encodeURIComponent(numeroTarea)}&user=${encodeURIComponent(user)}`,
+    );
+  }
 }
-    

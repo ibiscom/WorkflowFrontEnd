@@ -278,6 +278,14 @@ public static ERR_ENTIDAD_DATOS : string =
   public static ERR_ELIMINAR_TIPO_IDENTIFICACION: string =
     'Error al eliminar el tipo de identificación';
   public static ERR_OBTENIENDO_COMPANIAS: string = 'Error al obtener compañías';
+  //Errores Consultar Trazabilidad
+  public static ERR_TRAZABILIDAD_PROCESO: string = 'Error al obtener la información del proceso';
+  public static ERR_TRAZABILIDAD_TAREAS: string = 'Error al obtener las tareas del proceso';
+  public static ERR_TRAZABILIDAD_DETALLE: string = 'Error al obtener el detalle de la tarea';
+  public static ERR_TRAZABILIDAD_DOCUMENTOS: string = 'Error al obtener los documentos';
+  public static ERR_TRAZABILIDAD_MODELO: string = 'Error al obtener el modelo del proceso';
+  public static ERR_TRAZABILIDAD_LISTAS: string = 'Error al obtener las listas de selección';
+  public static ERR_TRAZABILIDAD_SIN_PROCESO: string = 'Debe seleccionar un proceso';
   public static ERR_BUSCAR_PERFILES: string = 'Error al buscar perfiles';
   public static ERR_BUSCAR_GRUPOS: string = 'Error al buscar grupos';
   public static ERR_LOGGEDOUT: string =

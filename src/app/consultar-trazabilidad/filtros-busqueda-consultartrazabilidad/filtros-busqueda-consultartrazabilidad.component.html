@@ -33,19 +33,19 @@
           </label>
 
           <select
-            id="company"
-            name="company"
-            [(ngModel)]="companyObjectN"
-            (ngModelChange)="onCompanyChange($event)">
+            id="proceso"
+            name="proceso"
+            [ngModel]="nombreWorkflowF"
+            (ngModelChange)="onProcesoChange($event)">
 
             <option value="">
-              Todos
+              Seleccione
             </option>
 
-            @for (company of companiesList; track company) {
+            @for (proceso of procesosList; track proceso.code) {
 
-              <option [ngValue]="company">
-                {{ company.largeName }}
+              <option [value]="proceso.code">
+                {{ proceso.code }} - {{ proceso.name }}
               </option>
 
             }
@@ -65,7 +65,8 @@
 
           <input
             type="text"
-            [(ngModel)]="idProcesoF" />
+            name="instancia"
+            [(ngModel)]="instanciaF" />
 
         </div>
 
@@ -89,17 +90,16 @@
           <select
             id="tareaname"
             name="tareaname"
-            [(ngModel)]="tareasNameF"
-            (ngModelChange)="onTareaNameChange($event)">
+            [(ngModel)]="nombreTareaF">
 
             <option value="">
               Todos
             </option>
 
-            @for (tarea of tareasList; track tarea) {
+            @for (tarea of tareasList; track tarea.code) {
 
-              <option [ngValue]="tarea">
-                {{ tarea }}
+              <option [value]="tarea.code">
+                {{ tarea.code }} - {{ tarea.name }}
               </option>
 
             }
@@ -130,17 +130,17 @@
           <select
             id="atributo"
             name="atributo"
-            [(ngModel)]="atributo"
+            [ngModel]="atributoF"
             (ngModelChange)="onAtributoChange($event)">
 
             <option value="">
-              Todos
+              Ninguno
             </option>
 
-            @for (atributo of atributosList; track atributo) {
+            @for (atributo of atributosList; track atributo.code) {
 
-              <option [ngValue]="atributo">
-                {{ atributo }}
+              <option [value]="atributo.code">
+                {{ atributo.name }}
               </option>
 
             }
@@ -160,6 +160,7 @@
 
           <input
             type="text"
+            name="valorAtributo"
             [(ngModel)]="valorAtributoF" />
 
         </div>

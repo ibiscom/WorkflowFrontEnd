@@ -58,6 +58,8 @@ import { ConsultarRolResponsableComponent } from './consultarrolresponsable/cons
 import { ListadoConsultarRolResponsableComponent } from './consultarrolresponsable/listado-consultarrolresponsable/listado-consultarrolresponsable.component';
 import { SimulacionComponent } from './simulacion/simulacion.component';
 import { ListadoSimulacionComponent } from './simulacion/listado-simulacion/listado-simulacion.component';
+import { ConsultarTrazabilidadComponent } from './consultar-trazabilidad/consultartrazabilidad.component';
+import { ListadoConsultarTrazabilidadComponent } from './consultar-trazabilidad/listado-consultartrazabilidad/listado-consultartrazabilidad.component';
 
 export const CanActivateGuard: CanActivateFn = (
   route: ActivatedRouteSnapshot,
@@ -239,6 +241,24 @@ export const routes: Routes = [
           {
             path: 'editarRoles/:id',
             component: CrearRolesComponent,
+            canActivate: [CanActivateGuard],
+          },
+        ],
+      },
+
+      {
+        path: 'consultartrazabilidad',
+        component: ConsultarTrazabilidadComponent,
+        canActivate: [CanActivateGuard],
+        children: [
+          {
+            path: '',
+            redirectTo: 'listadoConsultarTrazabilidad',
+            pathMatch: 'full',
+          },
+          {
+            path: 'listadoConsultarTrazabilidad',
+            component: ListadoConsultarTrazabilidadComponent,
             canActivate: [CanActivateGuard],
           },
         ],

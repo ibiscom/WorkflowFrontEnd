@@ -1,8 +1,11 @@
 import { Component, ChangeDetectionStrategy } from '@angular/core';
+import { MatTableModule } from '@angular/material/table';
 import { ConsultarTrazabilidadComponent } from '../consultartrazabilidad.component';
 import { FiltrosBusquedaConsultarTrazabilidadComponent } from '../filtros-busqueda-consultartrazabilidad/filtros-busqueda-consultartrazabilidad.component';
-import { MatTableModule } from '@angular/material/table';
-import { ConsultarTrazabilidadEntity } from '../consultartrazabilidad.entity';
+import {
+  ConsultarTrazabilidadEntity,
+  InformacionProcesoTrazabilidadEntity,
+} from '../consultartrazabilidad.entity';
 
 @Component({
   selector: 'ibpm-listado-consultartrazabilidad',
@@ -12,86 +15,75 @@ import { ConsultarTrazabilidadEntity } from '../consultartrazabilidad.entity';
   styleUrl: './listado-consultartrazabilidad.component.scss',
 })
 /**
- * Listado de consultartrazabilidad con navegación a la edición y utilidades de presentación.
+ * Listado de Consultar Trazabilidad: información del proceso, tareas paginadas
+ * y paneles de detalle, expediente y modelo. El estado vive en el componente padre.
  */
 export class ListadoConsultarTrazabilidadComponent {
-  tareas: any;
-  mostrarResultados: any;
-  mostrarInformacionProceso: any;
-  informacionProceso: any;
-  ejecutarTarea(_t14: any) {
-    throw new Error('Method not implemented.');
-  }
-  verExpedienteTarea(_t14: any) {
-    throw new Error('Method not implemented.');
-  }
-  verDetalle(_t14: any) {
-    throw new Error('Method not implemented.');
-  }
-  // 🔹 Variables de paginación
-  public currentPage: number = 1;
-  public numberOfPages: number = 1;
-
-  public displayedColumns: string[] = [
-    'Numero',
-    'Nombre',
-    'Nombre Largo',
-    'Descripción',
-    'Tipo',
-  ];
-
   constructor(public parent: ConsultarTrazabilidadComponent) {}
 
-  /**
-   * Navega a la pantalla de edición de la tarea seleccionada.
-   */
-  public goToEditarConsultarTrazabilidad(
-    consultartrazabilidad: ConsultarTrazabilidadEntity,
-  ) {
-    this.parent.router.navigate([
-      `/main-page/consultartrazabilidad/editarConsultarTrazabilidad/${consultartrazabilidad.nombre}`,
-    ]);
+  get tareas(): ConsultarTrazabilidadEntity[] {
+    return this.parent.tareas;
   }
 
-  /**
-   * Obtiene el nombre legible de la herramienta a partir del identificador.
-   */
-  public getConsultarTrazabilidadName(consultartrazabilidadName: any) {
-    const consultartrazabilidad = this.parent.consultartrazabilidad.find(
-      (c) => c.nombre === consultartrazabilidadName,
-    );
-    return consultartrazabilidad ? consultartrazabilidad.nombre : '';
+  get mostrarResultados(): boolean {
+    return this.parent.tareas.length > 0;
   }
 
-  /**
-   * Obtiene el nombre legible de la compañía a partir del identificador.
-   */
-  public getCompanyName(companyId: any) {
-    const company = this.parent.companias.find((c) => c.name === companyId);
-    return company ? company.largeName : '';
+  get informacionProceso(): InformacionProcesoTrazabilidadEntity | undefined {
+    return this.parent.informacionProceso;
   }
 
-  // 🔹 Ir a página anterior
+  get mostrarInformacionProceso(): boolean {
+    return !!this.parent.informacionProceso;
+  }
+
+  get currentPage(): number {
+    return this.parent.currentPage;
+  }
+
+  get numberOfPages(): number {
+    return this.parent.numberOfPages;
+  }
+
+  public ejecutarTarea(tarea: ConsultarTrazabilidadEntity): void {
+    this.parent.ejecutarTarea(tarea);
+  }
+
+  public verExpedienteTarea(tarea: ConsultarTrazabilidadEntity): void {
+    this.parent.verExpedienteTarea(tarea);
+  }
+
+  public verDetalle(tarea: ConsultarTrazabilidadEntity): void {
+    this.parent.verDetalle(tarea, 1);
+  }
+
   public previousPage(): void {
-    if (this.currentPage > 1) {
-      this.currentPage--;
-      this.parent.buscarConsultarTrazabilidad(); // ajusta si tu método se llama diferente
+    if (this.parent.currentPage > 1) {
+      this.parent.buscarTareas(this.parent.currentPage - 1);
     }
   }
 
-  // 🔹 Ir a página siguiente
   public nextPage(): void {
-    if (this.currentPage < this.numberOfPages) {
-      this.currentPage++;
-      this.parent.buscarConsultarTrazabilidad(); // ajusta si tu método se llama diferente
+    if (this.parent.currentPage < this.parent.numberOfPages) {
+      this.parent.buscarTareas(this.parent.currentPage + 1);
     }
   }
 
-  seleccionarTodos = false;
+  public previousDetallePage(): void {
+    if (this.parent.tareaDetalleSeleccionada && this.parent.detallePage > 1) {
+      this.parent.verDetalle(this.parent.tareaDetalleSeleccionada, this.parent.detallePage - 1);
+    }
+  }
 
-  seleccionarTodosRegistros(): void {
-    this.parent.consultartrazabilidad.forEach((item: any) => {
-      item.seleccionado = this.seleccionarTodos;
-    });
+  public nextDetallePage(): void {
+    if (this.parent.tareaDetalleSeleccionada && this.parent.detallePage < this.parent.detalleNumberOfPages) {
+      this.parent.verDetalle(this.parent.tareaDetalleSeleccionada, this.parent.detallePage + 1);
+    }
+  }
+
+  /** Columnas del detalle: las propiedades de HisDatosTareaBean que llegan del backend. */
+  get columnasDetalle(): string[] {
+    const datos = this.parent.detalleTarea?.datos ?? [];
+    return datos.length > 0 ? Object.keys(datos[0]) : [];
   }
 }

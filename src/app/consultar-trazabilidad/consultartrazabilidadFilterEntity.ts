@@ -1,10 +1,13 @@
+/**
+ * Filtros de la consulta de trazabilidad (TraceabilityFilterDTO).
+ */
 export interface ConsultarTrazabilidadFilterEntity {
-  nombreWorkflow?: string;
-  nombre?: string;
-  nombreTareaCabeza?: string;
-  nombreTareaCola?: string;
-  estado?: string;
-  primitiva?: string;
-  expresion?: string;
-  descripcion?: string;
+  nombreWorkflow: string;
+  instancia?: string;
+  /** Instancias hijas separadas por coma, se obtienen de getProcessInfo */
+  instanciasHijas?: string;
+  nombreTarea?: string;
+  nombreAtributo?: string;
+  valorAtributo?: string;
+  userName?: string;
 }

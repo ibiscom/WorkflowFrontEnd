@@ -24,6 +24,32 @@
         Información del proceso
       </div>
 
+      <div class="tabla-header-acciones">
+
+        @if (informacionProceso?.tieneDocumentos) {
+          <button
+            type="button"
+            class="btn-accion"
+            title="Ver documentos del proceso"
+            (click)="parent.verExpedienteProceso()">
+            <img
+              src="assets/img/carpeta.svg"
+              alt="Ver documentos del proceso" />
+          </button>
+        }
+
+        <button
+          type="button"
+          class="btn-accion"
+          title="Ver modelo del proceso"
+          (click)="parent.verModelo()">
+          <img
+            src="assets/img/detalle.svg"
+            alt="Ver modelo del proceso" />
+        </button>
+
+      </div>
+
     </div>
 
 
@@ -673,3 +699,169 @@
   }
 
 </div>
+
+
+<!-- =========================================================
+     DETALLE DE LA TAREA
+========================================================= -->
+
+@if (parent.detalleTarea; as detalle) {
+
+  <div class="tabla-card tabla-detalle-tarea">
+
+    <div class="tabla-header-container">
+      <div class="tabla-titulo">
+        Detalle de la tarea
+      </div>
+      <button
+        type="button"
+        class="btn-figma"
+        (click)="parent.cerrarDetalle()">
+        <span class="label">Cerrar</span>
+      </button>
+    </div>
+
+    <div class="detalle-encabezado">
+      <div><strong>Proceso:</strong> {{ detalle.proceso }}</div>
+      <div><strong>Tarea:</strong> {{ detalle.tarea }}</div>
+      <div><strong>Instancia:</strong> {{ detalle.instancia }}</div>
+    </div>
+
+    @if (detalle.datos.length > 0) {
+
+      <div class="tabla-body">
+        @for (columna of columnasDetalle; track columna) {
+          <div class="tabla-columna">
+            <div class="tabla-col-header">
+              <div>{{ columna }}</div>
+            </div>
+            @for (fila of detalle.datos; track $index) {
+              <div class="tabla-celda">
+                <div>{{ fila[columna] }}</div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="tabla-footer">
+        <div class="paginador-boton" (click)="previousDetallePage()">
+          <span>chevron_left</span>
+        </div>
+        <div class="tabla-footer-text">
+          Página {{ parent.detallePage }} de {{ parent.detalleNumberOfPages }}
+        </div>
+        <div class="paginador-boton active" (click)="nextDetallePage()">
+          <span>chevron_right</span>
+        </div>
+      </div>
+
+    } @else {
+      <div class="tabla-footer-text">
+        La tarea no tiene datos históricos
+      </div>
+    }
+
+  </div>
+
+}
+
+
+<!-- =========================================================
+     EXPEDIENTE (DOCUMENTOS)
+========================================================= -->
+
+@if (parent.mostrarDocumentos) {
+
+  <div class="tabla-card tabla-documentos">
+
+    <div class="tabla-header-container">
+      <div class="tabla-titulo">
+        {{ parent.tituloDocumentos }}
+      </div>
+      <button
+        type="button"
+        class="btn-figma"
+        (click)="parent.cerrarDocumentos()">
+        <span class="label">Cerrar</span>
+      </button>
+    </div>
+
+    <div class="tabla-body">
+
+      <div class="tabla-columna">
+        <div class="tabla-col-header"><div>Serie</div></div>
+        @for (doc of parent.documentos; track $index) {
+          <div class="tabla-celda"><div>{{ doc.nombreSerie }}</div></div>
+        }
+      </div>
+
+      <div class="tabla-columna">
+        <div class="tabla-col-header"><div>Tipo de documento</div></div>
+        @for (doc of parent.documentos; track $index) {
+          <div class="tabla-celda"><div>{{ doc.tipoDocumento }}</div></div>
+        }
+      </div>
+
+      <div class="tabla-columna">
+        <div class="tabla-col-header"><div>Expediente</div></div>
+        @for (doc of parent.documentos; track $index) {
+          <div class="tabla-celda"><div>{{ doc.nombreExpediente }}</div></div>
+        }
+      </div>
+
+      <div class="tabla-columna">
+        <div class="tabla-col-header"><div>Documento</div></div>
+        @for (doc of parent.documentos; track $index) {
+          <div class="tabla-celda"><div>{{ doc.nombreDocumento }}</div></div>
+        }
+      </div>
+
+      <div class="tabla-columna">
+        <div class="tabla-col-header"><div>Obligatorio</div></div>
+        @for (doc of parent.documentos; track $index) {
+          <div class="tabla-celda"><div>{{ doc.obligatorio }}</div></div>
+        }
+      </div>
+
+      <div class="tabla-columna">
+        <div class="tabla-col-header"><div>Cargado</div></div>
+        @for (doc of parent.documentos; track $index) {
+          <div class="tabla-celda"><div>{{ doc.cargado }}</div></div>
+        }
+      </div>
+
+    </div>
+
+  </div>
+
+}
+
+
+<!-- =========================================================
+     MODELO DEL PROCESO
+========================================================= -->
+
+@if (parent.modelo?.imagen) {
+
+  <div class="tabla-card tabla-modelo">
+
+    <div class="tabla-header-container">
+      <div class="tabla-titulo">
+        Modelo del proceso
+      </div>
+      <button
+        type="button"
+        class="btn-figma"
+        (click)="parent.cerrarModelo()">
+        <span class="label">Cerrar</span>
+      </button>
+    </div>
+
+    <div class="modelo-imagen">
+      <img [src]="parent.modelo?.imagen" alt="Modelo del proceso" />
+    </div>
+
+  </div>
+
+}

@@ -2,7 +2,9 @@ import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ConsultarTrazabilidadComponent } from '../consultartrazabilidad.component';
 import { ConsultarTrazabilidadService } from '../consultartrazabilidad.service';
-import { LoginEntity } from '../../login/login.entity';
+import { ParametroTrazabilidadEntity } from '../consultartrazabilidad.entity';
+import { MessageUtil } from '../../utils/message.util';
+import { Constants } from '../../utils/constants';
 
 @Component({
   selector: 'ibpm-filtros-busqueda-consultartrazabilidad',
@@ -11,109 +13,82 @@ import { LoginEntity } from '../../login/login.entity';
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './filtros-busqueda-consultartrazabilidad.component.scss',
 })
+/**
+ * Filtros de Consultar Trazabilidad: proceso, instancia, tarea, atributo y valor del atributo.
+ */
 export class FiltrosBusquedaConsultarTrazabilidadComponent {
-  atributo: any;
-  atributosList: any;
-  valorAtributoF: any;
-  onAtributoChange($event: any) {
-    throw new Error('Method not implemented.');
-  }
-  tiposAlarmaList: any;
-  alarma: any;
-  responsablesList: any;
-  responsable: any;
-  estadosTareaList: any;
-  estadotarea: any;
-  tareasList: any;
-  idProcesoF: any;
-  estadosProcesoList: any;
-  onAlarmaChange($event: any) {
-    throw new Error('Method not implemented.');
-  }
-  onResponsableChange($event: any) {
-    throw new Error('Method not implemented.');
-  }
-  onEstadoTareaChange($event: any) {
-    throw new Error('Method not implemented.');
-  }
-  onEstadoProcesoChange($event: any) {
-    throw new Error('Method not implemented.');
-  }
-  estadoproceso: any;
-  onTareaNameChange($event: any) {
-    throw new Error('Method not implemented.');
-  }
-  onEstadoChange($event: any) {
-    throw new Error('Method not implemented.');
-  }
-  onEventoInicioChange($event: any) {
-    throw new Error('Method not implemented.');
-  }
-  public tareasNameF: string = '';
-  public supervisorF: string = '';
-  public fechaInicial: string = '';
-  fechaFinal: string = '';
-
-  // 🔹 Estado seleccionado
-  public companyObjectN: any = null;
-
-  // 🔹 LISTA PARA EL SELECT (SOLUCIÓN AL ERROR)
-  public companiesList: any[] = [];
-
-  // Manejo del switch
-  public generateReportF: string = 'false';
-
   @Input() public uc?: ConsultarTrazabilidadComponent;
-  public loggedUser: LoginEntity | undefined;
 
-  constructor() {}
+  public procesosList: ParametroTrazabilidadEntity[] = [];
+  public tareasList: ParametroTrazabilidadEntity[] = [];
+  public atributosList: ParametroTrazabilidadEntity[] = [];
+
+  public nombreWorkflowF: string = '';
+  public instanciaF: string = '';
+  public nombreTareaF: string = '';
+  public atributoF: string = '';
+  public valorAtributoF: string = '';
+
+  constructor(private consultarTrazabilidadService: ConsultarTrazabilidadService) {}
 
   ngOnInit(): void {
-    this.loggedUser = this.uc?.loggedUser;
-
-    // 🔹 Carga inicial (puedes cambiar la lógica luego)
-    this.loadCompanies();
+    this.cargarProcesos();
   }
 
-  // 🔹 Simulación / carga de estados
-  private loadCompanies(): void {
-    // Si luego viene de servicio, aquí se reemplaza
-    this.companiesList = [
-      { id: 1, largeName: 'Activo' },
-      { id: 2, largeName: 'Inactivo' },
-    ];
+  private cargarProcesos(): void {
+    this.consultarTrazabilidadService.getWorkflowsName(false).subscribe({
+      next: (response) => {
+        this.procesosList = response.respuesta ?? [];
+        // Se preselecciona el proceso actual del constructor, si existe
+        const actual = this.uc?.workflowActual ?? '';
+        if (actual && this.procesosList.some((p) => p.code === actual)) {
+          this.nombreWorkflowF = actual;
+          this.onProcesoChange(actual);
+        }
+      },
+      error: (err) => this.mostrarError(err),
+    });
   }
 
-  // Cambio del select
-  public onCompanyChange(value: any): void {
-    this.companyObjectN = value;
-    console.log('Estado seleccionado:', this.companyObjectN);
+  public onProcesoChange(nombreWorkflow: string): void {
+    this.nombreWorkflowF = nombreWorkflow;
+    this.nombreTareaF = '';
+    this.atributoF = '';
+    this.valorAtributoF = '';
+    this.instanciaF = '';
+    this.tareasList = [];
+    this.atributosList = [];
+    if (!nombreWorkflow) return;
+
+    this.consultarTrazabilidadService.getTasksName(nombreWorkflow, false).subscribe({
+      next: (response) => (this.tareasList = response.respuesta ?? []),
+      error: (err) => this.mostrarError(err),
+    });
+    this.consultarTrazabilidadService.getAtributesName(nombreWorkflow, false).subscribe({
+      next: (response) => (this.atributosList = response.respuesta ?? []),
+      // Un proceso sin atributos responde 400: no se considera error para el usuario
+      error: () => (this.atributosList = []),
+    });
   }
 
-  // Ejecuta búsqueda
+  public onAtributoChange(atributo: string): void {
+    this.atributoF = atributo;
+    this.valorAtributoF = '';
+  }
+
   public search(): void {
-    const generateReportBool = this.generateReportF === 'true';
-
-    this.searchConsultarTrazabilidad(
-      this.tareasNameF,
-      this.supervisorF,
-      generateReportBool,
-    );
+    this.uc?.buscarConsultarTrazabilidad({
+      nombreWorkflow: this.nombreWorkflowF,
+      instancia: this.instanciaF?.trim(),
+      nombreTarea: this.nombreTareaF,
+      nombreAtributo: this.atributoF,
+      valorAtributo: this.valorAtributoF?.trim(),
+    });
   }
 
-  public searchConsultarTrazabilidad(
-    tareasName: string,
-    supervisor: string,
-    generateReport: boolean,
-  ): void {
-    console.log(
-      'Filtros recibidos:',
-      tareasName,
-      supervisor,
-      generateReport,
-      this.companyObjectN,
-    );
-
-    // Tu lógica actual aquí
+  private mostrarError(err: any): void {
+    if (this.uc) {
+      this.uc.mensaje = MessageUtil.buildErrorMessageFsResponse(Constants.ERR_TRAZABILIDAD_LISTAS, err);
+    }
   }
 }
