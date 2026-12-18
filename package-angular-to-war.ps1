@@ -15,8 +15,8 @@
 param(
     [string]$ProjectPath = "",              # will default to script folder if empty
     [string]$AppName = $null,                 # if null, auto-detect from angular.json
-    [string]$ContextPath = "/",
-    [string]$Configuration = "production",
+    [string]$ContextPath = "/IBPM01FrontEnd/", # Tomcat context; also defines the WAR name (see OutputWar)
+    [string]$Configuration = "production,war",  # "war" disables SSR/prerender (see angular.json) so a plain index.html is produced
     [switch]$RunNpmInstall = $true,
     [switch]$NoNpmInstall = $false,
     [switch]$SkipBuild = $false,              # skip ng build and package existing dist
@@ -24,7 +24,7 @@ param(
     [switch]$UseJar = $false,
     [switch]$Zip = $true,                    # force Compress-Archive (sets UseJar to false)
     [switch]$IgnoreBudgetErrors = $true,      # continue if build exits due to size budgets but output exists
-    [string]$OutputWar = $null                # if null, defaults to <ProjectName>.war
+    [string]$OutputWar = $null                # if null, derived from ContextPath: /IBPM01FrontEnd/ -> IBPM01FrontEnd.war, / -> ROOT.war
 )
 
 function Normalize-ContextPath {
@@ -97,43 +97,34 @@ function Resolve-WindowsCommand {
 # If the resolved path uses the special "node|script" marker (format "nodePath|scriptPath") we call node with the script.
 # If the path is a PowerShell wrapper (.ps1) we call it via pwsh/powershell -File to pass args predictably.
 function Invoke-Resolved {
+    # NOTE: do not name this parameter $args (automatic variable in PowerShell: the arguments would arrive empty).
     param(
         [string]$path,
-        [string[]]$args
+        [string[]]$Arguments = @()
     )
 
     if (-not $path) { throw "Invoke-Resolved: path is null or empty." }
 
-    # node|script marker (used when Resolve-WindowsCommand returned a combined value for npm fallback)
+    # Command output goes to the host (Out-Host) so that only the exit code is returned by this function.
     if ($path -like "*|*") {
+        # node|script marker (used when Resolve-WindowsCommand returned a combined value for npm fallback)
         $parts = $path.Split("|",2)
-        $nodePath = $parts[0]
-        $scriptPath = $parts[1]
-        & $nodePath $scriptPath @args
-        return $LASTEXITCODE
-    }
-
-    if ($path -match '\.ps1$') {
+        & $parts[0] $parts[1] @Arguments | Out-Host
+    } elseif ($path -match '\.ps1$') {
         # prefer pwsh if available, otherwise use powershell.exe
         $pwsh = Get-Command pwsh -ErrorAction SilentlyContinue
-        if ($pwsh) {
-            & $pwsh.Path -NoProfile -ExecutionPolicy Bypass -File $path @args
-            return $LASTEXITCODE
-        } else {
-            & "powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $path @args
-            return $LASTEXITCODE
-        }
+        $shell = if ($pwsh) { $pwsh.Path } else { "powershell.exe" }
+        & $shell -NoProfile -ExecutionPolicy Bypass -File $path @Arguments | Out-Host
     } elseif ($path -match '\.js$') {
         # If a raw .js script was returned, call via node
         $node = Resolve-WindowsCommand -name "node" -projectRoot $PSScriptRoot
         if (-not $node) { throw "Node not found to run JS script $path" }
-        & $node $path @args
-        return $LASTEXITCODE
+        & $node $path @Arguments | Out-Host
     } else {
         # .cmd, .exe, or plain script: call directly
-        & $path @args
-        return $LASTEXITCODE
+        & $path @Arguments | Out-Host
     }
+    return [int]$LASTEXITCODE
 }
 
 # If ProjectPath not provided, use the script's directory when executed as a file.
@@ -185,13 +176,23 @@ if (-not $projectNode) {
     if (-not $OutputPathConfigured) { $OutputPathConfigured = (Join-Path "dist" $AppName) }
 }
 
-# Resolve output WAR path now that AppName is known
+# Resolve output WAR path. By default the WAR name follows the context path, because Tomcat derives the
+# context from the WAR file name: IBPM01FrontEnd.war is served at /IBPM01FrontEnd/, ROOT.war at /.
+# Multi-level contexts use '#' in the WAR name (/a/b/ -> a#b.war), as Tomcat expects.
 if ([string]::IsNullOrWhiteSpace($OutputWar)) {
-    $OutputWar = Join-Path -Path $ProjectFull -ChildPath ("$AppName.war")
+    $warBaseName = $ContextPath.Trim('/').Replace('/', '#')
+    if ([string]::IsNullOrWhiteSpace($warBaseName)) { $warBaseName = "ROOT" }
+    $OutputWar = Join-Path -Path $ProjectFull -ChildPath ("$warBaseName.war")
 } else {
     $resolved = Resolve-Path -LiteralPath $OutputWar -ErrorAction SilentlyContinue
     if ($resolved) { $OutputWar = $resolved.Path }
     else { $OutputWar = (Join-Path -Path $ProjectFull -ChildPath $OutputWar) }
+    $expectedWarName = $ContextPath.Trim('/').Replace('/', '#')
+    if ([string]::IsNullOrWhiteSpace($expectedWarName)) { $expectedWarName = "ROOT" }
+    $actualWarName = [System.IO.Path]::GetFileNameWithoutExtension($OutputWar)
+    if ($actualWarName -cne $expectedWarName) {
+        Write-Warning "WAR name '$actualWarName.war' does not match context path '$ContextPath' (expected '$expectedWarName.war'). Tomcat would serve it at '/$actualWarName/' and the app's base-href would not match."
+    }
 }
 
 # Derived paths
@@ -234,7 +235,7 @@ if ($RunNpmInstall) {
     }
 
     Write-Host "Using npm at: $npmPath"
-    $npmExit = Invoke-Resolved -path $npmPath -args @("install")
+    $npmExit = Invoke-Resolved -path $npmPath -Arguments @("install")
 
     if ($null -eq $npmExit) { $npmExit = 1 }
     if ($npmExit -ne 0) {
@@ -265,7 +266,7 @@ if (-not $SkipBuild) {
         if ($useLocalNg) {
             Write-Host "Using local Angular CLI: $localNg"
             $buildArgs = @("build", "--configuration", $Configuration, "--base-href", $ContextPath)
-            $buildExit = Invoke-Resolved -path $localNg -args $buildArgs
+            $buildExit = Invoke-Resolved -path $localNg -Arguments $buildArgs
         } else {
             $npxPath = Resolve-WindowsCommand -name "npx" -projectRoot $ProjectFull
             if (-not $npxPath) {
@@ -275,7 +276,7 @@ if (-not $SkipBuild) {
             }
             Write-Host "Local ng not found. Falling back to npx: $npxPath"
             $buildArgs = @("ng", "build", "--configuration", $Configuration, "--base-href", $ContextPath)
-            $buildExit = Invoke-Resolved -path $npxPath -args $buildArgs
+            $buildExit = Invoke-Resolved -path $npxPath -Arguments $buildArgs
         }
 
         if ($null -eq $buildExit) { $buildExit = 1 }
@@ -310,6 +311,20 @@ $BrowserPath = Join-Path -Path $DistFull -ChildPath "browser"
 $CopySource = if (Test-Path -Path $BrowserPath) { $BrowserPath } else { $DistFull }
 Write-Host "Copying files from $CopySource to $WarStaging ..."
 Copy-Item -Path (Join-Path $CopySource "*") -Destination $WarStaging -Recurse -Force
+
+# Angular 19+ with SSR/prerender emits index.csr.html instead of index.html.
+# A servlet container (Tomcat) needs index.html for the welcome file and the SPA 404 fallback.
+$IndexHtml = Join-Path -Path $WarStaging -ChildPath "index.html"
+$IndexCsr = Join-Path -Path $WarStaging -ChildPath "index.csr.html"
+if (-not (Test-Path -LiteralPath $IndexHtml)) {
+    if (Test-Path -LiteralPath $IndexCsr) {
+        Write-Warning "index.html not found; using index.csr.html as index.html (build was made with SSR/prerender enabled)."
+        Copy-Item -LiteralPath $IndexCsr -Destination $IndexHtml -Force
+    } else {
+        Write-Error "Neither index.html nor index.csr.html found in '$CopySource'. Cannot build a deployable WAR."
+        exit 11
+    }
+}
 
 # Create WEB-INF and web.xml
 $WEBINF = Join-Path -Path $WarStaging -ChildPath "WEB-INF"
@@ -347,6 +362,26 @@ if ((Test-Path $webxmlPath) -and (-not $Force)) {
     $webXmlContent | Out-File -FilePath $webxmlPath -Encoding UTF8 -Force
 }
 
+# Tomcat: rewrite Angular routes (paths without a file extension that are not real files) to index.html,
+# so deep links / page refreshes return HTTP 200 instead of the 404 error-page fallback above.
+# Other servlet containers ignore META-INF/context.xml and keep using the web.xml error-page fallback.
+$Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+$METAINF = Join-Path -Path $WarStaging -ChildPath "META-INF"
+New-Item -Path $METAINF -ItemType Directory -Force | Out-Null
+$contextXml = @"
+<?xml version="1.0" encoding="UTF-8"?>
+<Context>
+  <Valve className="org.apache.catalina.valves.rewrite.RewriteValve" />
+</Context>
+"@
+$rewriteConfig = @"
+RewriteCond %{SERVLET_PATH} !-f
+RewriteRule ^/[^.]*$ /index.html [L]
+"@
+Write-Host "Creating META-INF/context.xml and WEB-INF/rewrite.config (Tomcat SPA rewrite) ..."
+[System.IO.File]::WriteAllText((Join-Path $METAINF "context.xml"), $contextXml, $Utf8NoBom)
+[System.IO.File]::WriteAllText((Join-Path $WEBINF "rewrite.config"), $rewriteConfig, $Utf8NoBom)
+
 # Create WAR
 $jarCmd = Get-Command jar -ErrorAction SilentlyContinue
 if ($UseJar -and $jarCmd) {
@@ -367,7 +402,7 @@ if ($UseJar -and $jarCmd) {
     if ($UseJar -and -not $jarCmd) {
         Write-Warning "'-UseJar' requested but 'jar' not found in PATH. Falling back to Compress-Archive."
     } else {
-        Write-Host "Using Compress-Archive to create WAR (ZIP format)."
+        Write-Host "Using .NET ZipFile to create WAR (ZIP format)."
     }
 
     if ((Test-Path $OutputWar) -and $Force) {
@@ -377,11 +412,32 @@ if ($UseJar -and $jarCmd) {
         exit 10
     }
 
-    $tempZip = [System.IO.Path]::GetTempFileName() + ".zip"
-    Write-Host "Compressing $WarStaging -> $tempZip ..."
-    Compress-Archive -Path (Join-Path $WarStaging "*") -DestinationPath $tempZip -Force
-
-    Move-Item -Path $tempZip -Destination $OutputWar -Force
+    # Build the ZIP with .NET and forward-slash entry names. Compress-Archive on Windows PowerShell 5.1
+    # writes backslashes (e.g. "WEB-INF\web.xml"), which servlet containers like Tomcat do not recognize.
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $outDir = Split-Path -Path $OutputWar -Parent
+    if ($outDir -and -not (Test-Path $outDir)) {
+        New-Item -Path $outDir -ItemType Directory -Force | Out-Null
+    }
+    $stagingRoot = (Resolve-Path -LiteralPath $WarStaging).Path.TrimEnd([char]92) + [char]92
+    Write-Host "Compressing $WarStaging -> $OutputWar ..."
+    # Note: do not call this variable $zip, it would collide with the -Zip switch (PowerShell names are case-insensitive).
+    $warArchive = $null
+    try {
+        $warArchive = [System.IO.Compression.ZipFile]::Open($OutputWar, [System.IO.Compression.ZipArchiveMode]::Create)
+        foreach ($file in (Get-ChildItem -LiteralPath $WarStaging -Recurse -File)) {
+            $entryName = $file.FullName.Substring($stagingRoot.Length).Replace([char]92, [char]47)  # '\' -> '/'
+            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($warArchive, $file.FullName, $entryName, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+        }
+    } catch {
+        if ($warArchive) { $warArchive.Dispose(); $warArchive = $null }
+        Remove-Item -LiteralPath $OutputWar -Force -ErrorAction SilentlyContinue
+        Write-Error "Failed to create WAR: $($_.Exception.Message)"
+        exit 9
+    } finally {
+        if ($warArchive) { $warArchive.Dispose() }
+    }
 }
 
 Write-Host ""
